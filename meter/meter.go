@@ -29,6 +29,7 @@ func NewConfigurableFromConfig(ctx context.Context, other map[string]any) (api.M
 	cc := struct {
 		measurement.Energy `mapstructure:",squash"` // energy optional
 		measurement.Phases `mapstructure:",squash"` // optional
+		Reversed           bool
 
 		// pv
 		pvMaxACPower `mapstructure:",squash"`
@@ -59,6 +60,12 @@ func NewConfigurableFromConfig(ctx context.Context, other map[string]any) (api.M
 	currentsG, voltagesG, powersG, err := cc.Phases.Configure(ctx)
 	if err != nil {
 		return nil, err
+	}
+
+	if cc.Reversed {
+		powerG = reverseFloatGetter(powerG)
+		currentsG = reversePhaseGetter(currentsG)
+		powersG = reversePhaseGetter(powersG)
 	}
 
 	m, _ := NewConfigurable(powerG)

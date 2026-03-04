@@ -29,6 +29,7 @@ func init() {
 func NewMbmdFromConfig(ctx context.Context, other map[string]any) (api.Meter, error) {
 	cc := struct {
 		Model              string
+		Reversed           bool
 		batteryCapacity    `mapstructure:",squash"`
 		batteryPowerLimits `mapstructure:",squash"`
 		batterySocLimits   `mapstructure:",squash"`
@@ -87,7 +88,12 @@ func NewMbmdFromConfig(ctx context.Context, other map[string]any) (api.Meter, er
 
 	ops := device.Producer().Produce()
 
-	powerG, err := mbmd.deviceOp(ops, cc.Power)
+	powerName := cc.Power
+	if cc.Reversed {
+		powerName = reverseMBMDMeasurement(powerName)
+	}
+
+	powerG, err := mbmd.deviceOp(ops, powerName)
 	if err != nil {
 		return nil, fmt.Errorf("invalid measurement for power: %s", cc.Power)
 	}
@@ -95,7 +101,12 @@ func NewMbmdFromConfig(ctx context.Context, other map[string]any) (api.Meter, er
 	// decorate energy
 	var totalEnergy func() (float64, error)
 	if cc.Energy != "" {
-		g, err := mbmd.deviceOp(ops, cc.Energy)
+		energyName := cc.Energy
+		if cc.Reversed {
+			energyName = reverseMBMDMeasurement(energyName)
+		}
+
+		g, err := mbmd.deviceOp(ops, energyName)
 		if err != nil {
 			return nil, fmt.Errorf("invalid measurement for energy: %s", cc.Energy)
 		}
@@ -108,6 +119,9 @@ func NewMbmdFromConfig(ctx context.Context, other map[string]any) (api.Meter, er
 	if err != nil {
 		return nil, fmt.Errorf("currents: %w", err)
 	}
+	if cc.Reversed {
+		currentsG = reversePhaseGetter(currentsG)
+	}
 
 	// decorate voltages
 	voltagesG, err := mbmd.buildPhaseProviders(ops, cc.Voltages)
@@ -119,6 +133,9 @@ func NewMbmdFromConfig(ctx context.Context, other map[string]any) (api.Meter, er
 	powersG, err := mbmd.buildPhaseProviders(ops, cc.Powers)
 	if err != nil {
 		return nil, fmt.Errorf("powers: %w", err)
+	}
+	if cc.Reversed {
+		powersG = reversePhaseGetter(powersG)
 	}
 
 	// decorate soc

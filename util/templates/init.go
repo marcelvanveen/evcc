@@ -58,6 +58,10 @@ func register(class Class, tmpl Template) error {
 		return fmt.Errorf("duplicate template name: %s", tmpl.Template)
 	}
 
+	if class == Meter {
+		tmpl.InjectModbusMeterReversed()
+	}
+
 	templates[class] = append(templates[class], tmpl)
 
 	return nil
